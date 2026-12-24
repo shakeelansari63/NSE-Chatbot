@@ -45,7 +45,11 @@ def get_all_markets_state() -> list[MarketStatusMcp] | None:
         if isinstance(entry, dict) and entry.get("market") and entry.get("marketStatus")
     ]
 
-    market_state = MarketStatusApiResp.model_validate({"marketState": market_entries})
+    try:
+        market_state = MarketStatusApiResp.model_validate({"marketState": market_entries})
+    except ValidationError:
+        logger.warning("Unexpected NSE market status payload", exc_info=True)
+        return None
 
     resp_market_state = [
         MarketStatusMcp(
@@ -79,7 +83,12 @@ def get_all_market_pre_open() -> list[MarketPreOpenMcp] | None:
     if data is None:
         return None
 
-    market_data = MarketPreOpenApiResponse.model_validate(data)
+    try:
+        market_data = MarketPreOpenApiResponse.model_validate(data)
+    except ValidationError:
+        logger.warning("Unexpected market pre-open payload", exc_info=True)
+        return None
+
     return [
         MarketPreOpenMcp.model_validate(d.metadata.model_dump())
         for d in market_data.data
@@ -89,10 +98,16 @@ def get_all_market_pre_open() -> list[MarketPreOpenMcp] | None:
 def get_stock_details(
     symbol: str,
     with_trade: bool = False,
+    series: str = "EQ",
 ) -> EquityResponseItem | None:
     data = _get_nse_client().get_nse_data(
         conf.STOCK_QUOTE_URL,
-        {"functionName": "getSymbolData", "marketType": "N", "series": "EQ", "symbol": symbol},
+        {
+            "functionName": "getSymbolData",
+            "marketType": "N",
+            "series": series,
+            "symbol": symbol,
+        },
     )
 
     if not isinstance(data, dict):
@@ -132,7 +147,11 @@ def get_stock_history_for_specific_range(
 
     # The quote can be unavailable (e.g. symbol not traded today) even though
     # history exists, so fall back to the default equity series in that case.
-    stock_series = detail.metaData.series if detail is not None else "EQ"
+    stock_series = (
+        detail.metaData.series
+        if detail is not None and detail.metaData.series
+        else "EQ"
+    )
 
     # Get Stock History Data
     data = _get_nse_client().get_nse_data(
@@ -164,7 +183,11 @@ def get_stock_running_52week_high() -> list[Stock52weekAnalysis] | None:
     data = _get_nse_client().get_nse_data(conf.STOCKS_52_HIGH)
     if data is None:
         return None
-    data = Stock52WeekHighResponse.model_validate(data)
+    try:
+        data = Stock52WeekHighResponse.model_validate(data)
+    except ValidationError:
+        logger.warning("Unexpected 52-week high payload", exc_info=True)
+        return None
     return data.data
 
 
@@ -172,7 +195,11 @@ def get_stock_running_52week_low() -> list[Stock52weekAnalysis] | None:
     data = _get_nse_client().get_nse_data(conf.STOCKS_52_LOW)
     if data is None:
         return None
-    data = Stock52WeekLowResponse.model_validate(data)
+    try:
+        data = Stock52WeekLowResponse.model_validate(data)
+    except ValidationError:
+        logger.warning("Unexpected 52-week low payload", exc_info=True)
+        return None
     return data.data
 
 
@@ -180,7 +207,11 @@ def get_weekly_volume_gainers() -> list[StockWeeklyVolumeGainers] | None:
     data = _get_nse_client().get_nse_data(conf.WEEKLY_VOLUME_GAINERS)
     if data is None:
         return None
-    data = StockWeeklyVolumeGainerResponse.model_validate(data)
+    try:
+        data = StockWeeklyVolumeGainerResponse.model_validate(data)
+    except ValidationError:
+        logger.warning("Unexpected weekly volume gainers payload", exc_info=True)
+        return None
     return data.data
 
 
@@ -193,5 +224,11 @@ def get_stock_corporate_filing_info(
     if data is None:
         return None
 
-    data = CorporateFilingInfoResponse.model_validate(data)
+    try:
+        data = CorporateFilingInfoResponse.model_validate(data)
+    except ValidationError:
+        logger.warning(
+            "Unexpected corporate filing payload for symbol %s", symbol, exc_info=True
+        )
+        return None
     return data

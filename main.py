@@ -83,6 +83,12 @@ async def redirect_to_ui():
     return RedirectResponse(sc().ui_path)
 
 
+# Health check
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
 # Add Route to Refresh Equity Metadata
 @app.get("/refresh")
 async def refresh_metadata(background_tasks: BackgroundTasks):

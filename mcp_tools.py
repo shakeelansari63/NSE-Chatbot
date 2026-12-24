@@ -49,6 +49,16 @@ def _validate_date(date_str: str, label: str = "date") -> str:
     return d
 
 
+def _parse_filing_date(date_str: str) -> datetime:
+    """Parse a shareholding-pattern date, falling back to the oldest possible date."""
+    for fmt in ("%d-%b-%Y", "%d-%m-%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(date_str, fmt)
+        except ValueError:
+            continue
+    return datetime.min
+
+
 def _format_history_date(value: str) -> str:
     """Normalize NSE date strings (e.g. '30-Oct-2026') to YYYY-MM-DD."""
     for fmt in ("%d-%b-%Y", "%d-%m-%Y", "%Y-%m-%d"):
@@ -91,15 +101,18 @@ def get_current_stock_price(symbol: str) -> dict[str, Any]:
     stock_detail: EquityResponseItem | None = get_stock_details(symbol)
     market_state = get_capital_market_state()
 
-    if stock_detail is None or market_state is None:
+    if stock_detail is None:
         return {
             "Symbol": symbol,
-            "CurrentPrice": stock_detail.orderBook.lastPrice
-            if stock_detail
-            else "UNKNOWN",
-            "PreviousClosePrice": stock_detail.metaData.previousClose
-            if stock_detail
-            else "UNKNOWN",
+            "CurrentPrice": "UNKNOWN",
+            "PreviousClosePrice": "UNKNOWN",
+        }
+
+    if market_state is None:
+        return {
+            "Symbol": symbol,
+            "CurrentPrice": stock_detail.orderBook.lastPrice,
+            "PreviousClosePrice": stock_detail.metaData.previousClose,
         }
 
     if market_state.is_trading_closed:
@@ -297,6 +310,8 @@ def get_top_stocks_in_industries_by_industry_keys(
     """
     if top_n is None:
         top_n = 10
+    if top_n <= 0:
+        return []
 
     return get_companies_in_specified_industry(industry_keys, top_n)
 
@@ -373,21 +388,24 @@ def analyse_stock_corporate_filings_financial_results_and_actions(
     )
 
     # Take latest Shareholding Pattern
-    latest_shareholding_pattern_date, latest_shareholding_pattern = max(
-        detail.shareholdings_patterns.data.items(),
-        key=lambda x: datetime.strptime(x[0], "%d-%b-%Y"),
-    )
-
-    latest_shareholding_pattern_details = (
-        f"date: {latest_shareholding_pattern_date if latest_shareholding_pattern_date else 'NA'}, "
-        + ", ".join(
-            [
-                f"{list(shareholder.items())[0][0]}: {list(shareholder.items())[0][1]}%"
-                for shareholder in latest_shareholding_pattern
-                if len(list(shareholder.items())) > 0
-            ]
+    shareholdings = detail.shareholdings_patterns.data
+    if shareholdings:
+        latest_shareholding_pattern_date, latest_shareholding_pattern = max(
+            shareholdings.items(),
+            key=lambda x: _parse_filing_date(x[0]),
         )
-        if latest_shareholding_pattern
+    else:
+        latest_shareholding_pattern_date, latest_shareholding_pattern = None, None
+
+    shareholding_entries = [
+        f"{name}: {value.strip()}%"
+        for shareholder in (latest_shareholding_pattern or [])
+        for name, value in shareholder.items()
+    ]
+    latest_shareholding_pattern_details = (
+        f"date: {latest_shareholding_pattern_date}, "
+        + ", ".join(shareholding_entries)
+        if shareholding_entries
         else "No Information Available"
     )
 

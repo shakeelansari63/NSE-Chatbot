@@ -16,7 +16,16 @@ _engine_url = URL.create(
     database=sc().pg_db,
     query={"sslmode": "require"},
 )
-engine = create_engine(_engine_url, connect_args={"connect_timeout": 30})
+engine = create_engine(
+    _engine_url,
+    connect_args={
+        "connect_timeout": 30,
+        # Supabase's transaction pooler (PgBouncer) does not keep server-side
+        # prepared statements across pooled transactions, so disable them.
+        "prepare_threshold": None,
+    },
+    pool_pre_ping=True,
+)
 
 
 # Add or update NSE Metadata

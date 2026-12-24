@@ -1,4 +1,4 @@
-BASE_URL = "https://www.nseindia.com"
+BASE_URL = "https://www.nseindia.in"
 EQUITY_URL = f"{BASE_URL}/get-quotes/equity?symbol="
 MARKET_STATUS_URL = f"{BASE_URL}/api/marketStatus"
 STOCK_QUOTE_URL = f"{BASE_URL}/api/NextApi/apiClient/GetQuoteApi"

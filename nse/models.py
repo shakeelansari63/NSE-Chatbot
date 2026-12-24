@@ -3,9 +3,50 @@ import re
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, RootModel
+from pydantic import BaseModel, ConfigDict, RootModel, field_validator
 
 logger = logging.getLogger(__name__)
+
+_UNIT_MULTIPLIERS: dict[str, float] = {
+    "k": 1e3,
+    "thousand": 1e3,
+    "l": 1e5,
+    "lakh": 1e5,
+    "lakhs": 1e5,
+    "m": 1e6,
+    "million": 1e6,
+    "cr": 1e7,
+    "crore": 1e7,
+    "crores": 1e7,
+    "b": 1e9,
+    "billion": 1e9,
+    "t": 1e12,
+}
+
+
+def _parse_nse_number(value: Any) -> Any:
+    """Parse NSE values that may be formatted strings (e.g. '107.19 L', '367.70 Cr')."""
+    if not isinstance(value, str):
+        return value
+
+    cleaned = value.strip().replace(",", "")
+    if not cleaned:
+        return value
+
+    match = re.fullmatch(r"([+-]?\d+(?:\.\d+)?)\s*([A-Za-z]*)", cleaned)
+    if not match:
+        return value
+
+    number = float(match.group(1))
+    unit = match.group(2).lower()
+    if not unit:
+        return number
+
+    multiplier = _UNIT_MULTIPLIERS.get(unit)
+    if multiplier is None:
+        return value
+
+    return number * multiplier
 
 
 class MarketStatus(StrEnum):
@@ -81,6 +122,7 @@ class MarketStatusMcp(FlexibleBaseModel):
 class MarketPreOpenApiResponseMetadata(FlexibleBaseModel):
     symbol: str | None
     identifier: str | None
+    series: str | None = None
     purpose: Any
     lastPrice: float | None
     change: float | None
@@ -114,6 +156,7 @@ class MarketPreOpenApiResponse(FlexibleBaseModel):
 class MarketPreOpenMcp(FlexibleBaseModel):
     symbol: str | None
     identifier: str | None
+    series: str | None = None
     lastPrice: float | None
     change: float | None
     pChange: float | None
@@ -318,6 +361,12 @@ class StockWeeklyVolumeGainers(FlexibleBaseModel):
     pChange: float
     turnover: float
 
+    @field_validator("volume", "turnover", mode="before")
+    @classmethod
+    def _parse_formatted_numbers(cls, value: Any) -> Any:
+        # NSE now returns formatted strings like "107.19 L" and "367.70 Cr".
+        return _parse_nse_number(value)
+
 
 class StockWeeklyVolumeGainerResponse(FlexibleBaseModel):
     data: list[StockWeeklyVolumeGainers]
@@ -384,125 +433,125 @@ class CorporateFilingInfoResponse(FlexibleBaseModel):
 
 
 class EquityOrderBook(FlexibleBaseModel):
-    buyPrice1: float = 0
-    buyQuantity1: int = 0
-    buyPrice2: float = 0
-    buyQuantity2: int = 0
-    buyPrice3: float = 0
-    buyQuantity3: int = 0
-    buyPrice4: float = 0
-    buyQuantity4: int = 0
-    buyPrice5: float = 0
-    buyQuantity5: int = 0
-    sellPrice1: float = 0
-    sellQuantity1: int = 0
-    sellPrice2: float = 0
-    sellQuantity2: int = 0
-    sellPrice3: float = 0
-    sellQuantity3: int = 0
-    sellPrice4: float = 0
-    sellQuantity4: int = 0
-    sellPrice5: float = 0
-    sellQuantity5: int = 0
-    lastPrice: float
-    totalBuyQuantity: int
-    totalSellQuantity: int
-    perBuyQty: int
-    perSellQty: int
+    buyPrice1: float | None = 0
+    buyQuantity1: int | None = 0
+    buyPrice2: float | None = 0
+    buyQuantity2: int | None = 0
+    buyPrice3: float | None = 0
+    buyQuantity3: int | None = 0
+    buyPrice4: float | None = 0
+    buyQuantity4: int | None = 0
+    buyPrice5: float | None = 0
+    buyQuantity5: int | None = 0
+    sellPrice1: float | None = 0
+    sellQuantity1: int | None = 0
+    sellPrice2: float | None = 0
+    sellQuantity2: int | None = 0
+    sellPrice3: float | None = 0
+    sellQuantity3: int | None = 0
+    sellPrice4: float | None = 0
+    sellQuantity4: int | None = 0
+    sellPrice5: float | None = 0
+    sellQuantity5: int | None = 0
+    lastPrice: float | None = None
+    totalBuyQuantity: int | None = 0
+    totalSellQuantity: int | None = 0
+    perBuyQty: int | None = 0
+    perSellQty: int | None = 0
 
 
 class EquityMetaData(FlexibleBaseModel):
-    identifier: str
-    companyName: str
-    isinCode: str
-    symbol: str
-    series: str
-    marketType: str
-    open: float
-    dayHigh: float
-    dayLow: float
-    previousClose: float
-    averagePrice: float
-    change: float
-    basePrice: float
-    closePrice: float
-    indicativeClose: float
-    ic_change: float
-    ic_pchange: float
-    spoChange: float
-    spoPchange: float
-    symbolStatus: str
-    adjPrice: float
-    iep: float
-    ieq: float
-    pChange: float
+    identifier: str | None = None
+    companyName: str | None = None
+    isinCode: str | None = None
+    symbol: str | None = None
+    series: str | None = None
+    marketType: str | None = None
+    open: float | None = None
+    dayHigh: float | None = None
+    dayLow: float | None = None
+    previousClose: float | None = None
+    averagePrice: float | None = None
+    change: float | None = None
+    basePrice: float | None = None
+    closePrice: float | None = None
+    indicativeClose: float | None = None
+    ic_change: float | None = None
+    ic_pchange: float | None = None
+    spoChange: float | None = None
+    spoPchange: float | None = None
+    symbolStatus: str | None = None
+    adjPrice: float | None = None
+    iep: float | None = None
+    ieq: float | None = None
+    pChange: float | None = None
 
 
 class EquityTradeInfo(FlexibleBaseModel):
-    totalTradedVolume: int
-    totalTradedValue: float
-    series: str
-    lastPrice: float
-    issuedSize: int
-    basePrice: float
-    ffmc: float
-    faceValue: int
-    impactCost: float
-    deliveryToTradedQuantity: float
-    applicableMargin: float
+    totalTradedVolume: float | None = 0
+    totalTradedValue: float | None = 0
+    series: str | None = None
+    lastPrice: float | None = None
+    issuedSize: float | None = None
+    basePrice: float | None = None
+    ffmc: float | None = None
+    faceValue: float | None = None
+    impactCost: float | None = None
+    deliveryToTradedQuantity: float | None = None
+    applicableMargin: float | None = None
     marketLot: Any = None
-    quantitytraded: int
-    deliveryquantity: int
-    totalMarketCap: float
-    secwisedelposdate: str
+    quantitytraded: float | None = None
+    deliveryquantity: float | None = None
+    totalMarketCap: float | None = 0
+    secwisedelposdate: str | None = None
 
 
 class EquityPriceInfo(FlexibleBaseModel):
-    yearHightDt: str
-    yearLowDt: str
-    yearHigh: float
-    yearLow: float
-    cmDailyVolatility: str
-    cmAnnualVolatility: str
-    tickSize: float
-    inav: float
-    isINav: str
-    priceBand: str
-    ppriceBand: str
+    yearHightDt: str | None = None
+    yearLowDt: str | None = None
+    yearHigh: float | None = None
+    yearLow: float | None = None
+    cmDailyVolatility: str | float | None = None
+    cmAnnualVolatility: str | float | None = None
+    tickSize: float | None = None
+    inav: float | None = None
+    isINav: str | None = None
+    priceBand: str | None = None
+    ppriceBand: str | None = None
 
 
 class EquitySecInfo(FlexibleBaseModel):
-    secStatus: str
-    listingDate: str
-    pdSectorInd: str
-    pdSectorPe: str | None = None
-    pdSymbolPe: str | None = None
-    isSuspended: str
-    basicIndustry: str
-    index: str
-    deliveryQuantity: str
-    deliveryTotradedQuantity: str
-    securityvar: str
-    indexvar: str
-    extremelossMargin: str
-    varMargin: str
-    adhocMargin: str
-    applicableMargin: str
+    secStatus: str | None = None
+    listingDate: str | None = None
+    pdSectorInd: str | None = None
+    pdSectorPe: str | float | None = None
+    pdSymbolPe: str | float | None = None
+    isSuspended: str | None = None
+    basicIndustry: str | None = None
+    index: str | None = None
+    deliveryQuantity: str | float | None = None
+    deliveryTotradedQuantity: str | float | None = None
+    securityvar: str | None = None
+    indexvar: str | None = None
+    extremelossMargin: str | None = None
+    varMargin: str | None = None
+    adhocMargin: str | None = None
+    applicableMargin: str | None = None
     bondType: Any = None
-    issueDesc: str
+    issueDesc: str | None = None
     issueDate: Any = None
     maturityDate: Any = None
     couponRate: Any = None
     nxtIpDate: Any = None
     creditRating: Any = None
-    macro: str
-    sector: str
-    industryInfo: str
-    indexList: list[str]
-    boardStatus: str
-    tradingSegment: str
+    macro: str | None = None
+    sector: str | None = None
+    industryInfo: str | None = None
+    indexList: list[str] | None = None
+    boardStatus: str | None = None
+    tradingSegment: str | None = None
     sessionNo: Any = None
-    classShare: str
+    classShare: str | None = None
     nameOfComplianceOfficer: Any = None
     sddcompliance: Any = None
 
@@ -513,7 +562,7 @@ class EquityResponseItem(FlexibleBaseModel):
     tradeInfo: EquityTradeInfo
     priceInfo: EquityPriceInfo
     secInfo: EquitySecInfo
-    lastUpdateTime: str
+    lastUpdateTime: str | None = None
 
 
 class StockQuoteResponse(FlexibleBaseModel):
